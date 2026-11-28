@@ -234,8 +234,26 @@ function formValue(name){
     var field = document.querySelector('[name="' + name + '"]');
     return field ? field.value.trim() : '';
 }
+function formatOrderDate(value, isEnglish){
+    var match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+    if (!match) return value;
+
+    var year = Number(match[1]);
+    var month = Number(match[2]);
+    var day = Number(match[3]);
+    var date = new Date(Date.UTC(year, month - 1, day));
+    if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) {
+        return value;
+    }
+
+    var months = isEnglish
+        ? ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+        : ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+    return String(day).padStart(2, '0') + '.' + months[month - 1] + '.' + year;
+}
 function buildWhatsAppMessage(){
     var isEnglish = currentOrderLang() === 'en';
+    var pickupDate = formatOrderDate(formValue('datum'), isEnglish);
     var files = Array.prototype.slice.call(document.querySelectorAll('[name="inspiration[]"]'))
         .reduce(function(names, input){
             return names.concat(Array.prototype.map.call(input.files || [], function(file){ return file.name; }));
@@ -247,7 +265,7 @@ function buildWhatsAppMessage(){
         ['Phone', formValue('phone')],
         ['Occasion', formValue('anlass')],
         ['Other occasion', formValue('anlass_sonstig')],
-        ['Pickup date', formValue('datum')],
+        ['Pickup date', pickupDate],
         ['Pickup time', formValue('uhrzeit')],
         ['Flavour', formValue('geschmack_1')],
         ['Cake shape', formValue('form')],
@@ -267,7 +285,7 @@ function buildWhatsAppMessage(){
         ['Telefon', formValue('phone')],
         ['Anlass', formValue('anlass')],
         ['Sonstiger Anlass', formValue('anlass_sonstig')],
-        ['Abholdatum', formValue('datum')],
+        ['Abholdatum', pickupDate],
         ['Abholzeit', formValue('uhrzeit')],
         ['Geschmacksrichtung', formValue('geschmack_1')],
         ['Tortenform', formValue('form')],
