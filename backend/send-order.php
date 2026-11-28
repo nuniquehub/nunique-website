@@ -46,6 +46,61 @@ function nq_format_pickup_date($value, $lang = 'de') {
     return sprintf('%02d.%s.%04d', $day, $months[$month], $year);
 }
 
+function nq_translate_order_value($group, $value, $lang = 'de') {
+    $value = trim((string)$value);
+    if ($lang !== 'en' || $value === '') return $value;
+
+    $translations = [
+        'occasion' => [
+            'Geburtstag' => 'Birthday',
+            'Hochzeit' => 'Wedding',
+            'Taufe' => 'Baptism',
+            'Kommunion' => 'Communion',
+            'Firmung' => 'Confirmation',
+            'Jubiläum' => 'Anniversary',
+            'Firmenfeier' => 'Corporate event',
+            'Babyparty' => 'Baby shower',
+            'Sonstiges' => 'Other',
+        ],
+        'shape' => [
+            'Rund' => 'Round',
+            'Eckig' => 'Square',
+            'Herz' => 'Heart',
+            'Oval' => 'Oval',
+            'Mehrstöckig' => 'Tiered',
+            'Buchstabe/Zahl' => 'Letter/Number',
+            'Sonstige' => 'Other',
+        ],
+        'size' => [
+            '8–10 Personen' => '8–10 guests',
+            '12–14 Personen' => '12–14 guests',
+            '16–18 Personen' => '16–18 guests',
+            '20–22 Personen' => '20–22 guests',
+            '24–26 Personen' => '24–26 guests',
+            '28–30 Personen' => '28–30 guests',
+        ],
+        'allergy' => [
+            'Keine' => 'None',
+            'Glutenfrei' => 'Gluten-free',
+            'Nussfrei' => 'Nut-free',
+            'Eifrei' => 'Egg-free',
+            'Vegan' => 'Vegan',
+            'Sonstiges' => 'Other',
+        ],
+    ];
+
+    if ($group === 'allergy') {
+        $items = array_filter(array_map('trim', explode(',', $value)), static function ($item) {
+            return $item !== '';
+        });
+        return implode(', ', array_map(static function ($item) use ($translations) {
+            return $translations['allergy'][$item] ?? $item;
+        }, $items));
+    }
+
+    return $translations[$group][$value] ?? $value;
+}
+
 function nq_header_text($value, $maxLength = 180) {
     $value = nq_clean_text($value, $maxLength);
     return preg_replace('/[^\p{L}\p{N}\s\-_.@+&—]/u', '', $value);
@@ -365,36 +420,43 @@ if ($submissionClaim['duplicate']) {
 $name = trim($vorname . ' ' . $nachname);
 $ref = 'NQ-' . date('Ymd') . '-' . strtoupper(substr(bin2hex(random_bytes(4)), 0, 6));
 $timestamp = date('d.m.Y H:i');
-$datumOwner = nq_format_pickup_date($datum, 'de');
-$datumCustomer = nq_format_pickup_date($datum, $lang);
+$en = $lang === 'en';
+$datumDisplay = nq_format_pickup_date($datum, $lang);
+$anlassDisplay = nq_translate_order_value('occasion', $anlassRaw, $lang);
+if ($anlassRaw === 'Sonstiges' && $anlassOther !== '') {
+    $anlassDisplay .= ': ' . $anlassOther;
+}
+$formShapeDisplay = nq_translate_order_value('shape', $formShape, $lang);
+$groesseDisplay = nq_translate_order_value('size', $groesse, $lang);
+$allergienDisplay = nq_translate_order_value('allergy', $allergien, $lang);
+$allergienDisplay = trim($allergienDisplay . ($allergieSonstig ? ' (' . $allergieSonstig . ')' : ''));
 
 $rows = [
-    'Referenz' => $ref,
-    'Eingang' => $timestamp,
+    $en ? 'Reference' : 'Referenz' => $ref,
+    $en ? 'Received' : 'Eingang' => $timestamp,
     'Name' => $name,
-    'E-Mail' => $email,
-    'Telefon' => $phone,
-    'Adresse' => $adresse,
-    'Anlass' => $anlass,
-    'Abholdatum' => $datumOwner,
-    'Abholzeit' => $uhrzeit,
-    'Geschmack' => $geschmack,
-    'Form' => $formShape,
-    'Größe / Personen' => $groesse,
-    'Farbe' => $farbe,
-    'Schriftzug' => $schriftzug,
-    'Verzierung' => $verzierung,
-    'Allergien' => trim($allergien . ($allergieSonstig ? ' (' . $allergieSonstig . ')' : '')),
-    'Anmerkungen' => $anmerkungen,
+    $en ? 'Email' : 'E-Mail' => $email,
+    $en ? 'Phone' : 'Telefon' => $phone,
+    $en ? 'Address' : 'Adresse' => $adresse,
+    $en ? 'Occasion' : 'Anlass' => $anlassDisplay,
+    $en ? 'Pickup date' : 'Abholdatum' => $datumDisplay,
+    $en ? 'Pickup time' : 'Abholzeit' => $uhrzeit,
+    $en ? 'Flavour' : 'Geschmack' => $geschmack,
+    $en ? 'Cake shape' : 'Form' => $formShapeDisplay,
+    $en ? 'Size / guests' : 'Größe / Personen' => $groesseDisplay,
+    $en ? 'Colours' : 'Farbe' => $farbe,
+    $en ? 'Cake inscription' : 'Schriftzug' => $schriftzug,
+    $en ? 'Decoration wishes' : 'Verzierung' => $verzierung,
+    $en ? 'Allergies / intolerances' : 'Allergien' => $allergienDisplay,
+    $en ? 'Additional notes' : 'Anmerkungen' => $anmerkungen,
 ];
 
 $ownerHtml = '<html><body style="font-family:Arial,sans-serif;color:#1A1A1A;max-width:680px">'
-    . '<div style="background:#E91E8C;padding:20px;border-radius:14px 14px 0 0"><h2 style="color:white;margin:0">Neue Tortenanfrage</h2><p style="color:white;margin:6px 0 0;opacity:.85">' . nq_html($ref) . '</p></div>'
+    . '<div style="background:#E91E8C;padding:20px;border-radius:14px 14px 0 0"><h2 style="color:white;margin:0">' . ($en ? 'New cake enquiry' : 'Neue Tortenanfrage') . '</h2><p style="color:white;margin:6px 0 0;opacity:.85">' . nq_html($ref) . '</p></div>'
     . '<div style="border:1px solid #eee;border-top:0;padding:22px;border-radius:0 0 14px 14px">'
     . nq_build_html_table($rows)
     . '</div></body></html>';
 
-$en = $lang === 'en';
 $customerSubject = $en ? 'Your cake inquiry — NUNIQUE' : 'Ihre Tortenanfrage — NUNIQUE';
 $summaryTitle = $en ? 'Your inquiry summary' : 'Ihre Anfrage im Überblick';
 $customerNotice = $en
@@ -408,11 +470,13 @@ $customerRows = [
     $en ? 'Name' : 'Name' => $name,
     $en ? 'Email' : 'E-Mail' => $email,
     $en ? 'Phone' : 'Telefon' => $phone,
-    $en ? 'Occasion' : 'Anlass' => $anlass,
-    $en ? 'Pickup date' : 'Abholdatum' => $datumCustomer,
+    $en ? 'Occasion' : 'Anlass' => $anlassDisplay,
+    $en ? 'Pickup date' : 'Abholdatum' => $datumDisplay,
     $en ? 'Pickup time' : 'Abholzeit' => $uhrzeit,
     $en ? 'Flavour' : 'Geschmack' => $geschmack,
-    $en ? 'Size' : 'Größe' => $groesse,
+    $en ? 'Cake shape' : 'Form' => $formShapeDisplay,
+    $en ? 'Size' : 'Größe' => $groesseDisplay,
+    $en ? 'Allergies / intolerances' : 'Allergien' => $allergienDisplay,
     $en ? 'Notes' : 'Anmerkungen' => $anmerkungen,
 ];
 
@@ -426,7 +490,7 @@ $customerHtml = '<html><body style="font-family:Arial,sans-serif;color:#1A1A1A;m
     . '<p style="font-size:13px;color:#777">' . nq_html($config['bakery_email']) . '<br>' . nq_html($config['bakery_phone']) . '<br>' . nq_html($config['site_url']) . '</p>'
     . '</div><div style="background:#E91E8C;color:#fff;padding:12px;text-align:center;border-radius:0 0 14px 14px;font-size:13px">NUNIQUE — Cakes & Coffee</div></body></html>';
 
-$ownerSubject = 'Tortenanfrage von ' . $name . ' — ' . $datumOwner;
+$ownerSubject = ($en ? 'Cake enquiry from ' : 'Tortenanfrage von ') . $name . ' — ' . $datumDisplay;
 $ownerOk = nq_mail_html($config['bakery_email'], $ownerSubject, $ownerHtml, $config['from_email'], $config['from_name'], $email, $attachments, $config);
 if (!$ownerOk) {
     nq_release_submission_claim($submissionClaim['file']);

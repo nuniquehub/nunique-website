@@ -251,9 +251,63 @@ function formatOrderDate(value, isEnglish){
         : ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
     return String(day).padStart(2, '0') + '.' + months[month - 1] + '.' + year;
 }
+function translateOrderValue(group, value, isEnglish){
+    if (!isEnglish || !value) return value;
+
+    var translations = {
+        occasion: {
+            'Geburtstag': 'Birthday',
+            'Hochzeit': 'Wedding',
+            'Taufe': 'Baptism',
+            'Kommunion': 'Communion',
+            'Firmung': 'Confirmation',
+            'Jubiläum': 'Anniversary',
+            'Firmenfeier': 'Corporate event',
+            'Babyparty': 'Baby shower',
+            'Sonstiges': 'Other'
+        },
+        shape: {
+            'Rund': 'Round',
+            'Eckig': 'Square',
+            'Herz': 'Heart',
+            'Oval': 'Oval',
+            'Mehrstöckig': 'Tiered',
+            'Buchstabe/Zahl': 'Letter/Number',
+            'Sonstige': 'Other'
+        },
+        size: {
+            '8–10 Personen': '8–10 guests',
+            '12–14 Personen': '12–14 guests',
+            '16–18 Personen': '16–18 guests',
+            '20–22 Personen': '20–22 guests',
+            '24–26 Personen': '24–26 guests',
+            '28–30 Personen': '28–30 guests'
+        },
+        allergy: {
+            'Keine': 'None',
+            'Glutenfrei': 'Gluten-free',
+            'Nussfrei': 'Nut-free',
+            'Eifrei': 'Egg-free',
+            'Vegan': 'Vegan',
+            'Sonstiges': 'Other'
+        }
+    };
+
+    if (group === 'allergy') {
+        return value.split(',').map(function(item){
+            var clean = item.trim();
+            return translations.allergy[clean] || clean;
+        }).filter(Boolean).join(', ');
+    }
+    return translations[group] && translations[group][value] ? translations[group][value] : value;
+}
 function buildWhatsAppMessage(){
     var isEnglish = currentOrderLang() === 'en';
     var pickupDate = formatOrderDate(formValue('datum'), isEnglish);
+    var occasion = translateOrderValue('occasion', formValue('anlass'), isEnglish);
+    var cakeShape = translateOrderValue('shape', formValue('form'), isEnglish);
+    var cakeSize = translateOrderValue('size', formValue('groesse'), isEnglish);
+    var allergies = translateOrderValue('allergy', formValue('allergien_hidden'), isEnglish);
     var files = Array.prototype.slice.call(document.querySelectorAll('[name="inspiration[]"]'))
         .reduce(function(names, input){
             return names.concat(Array.prototype.map.call(input.files || [], function(file){ return file.name; }));
@@ -263,18 +317,18 @@ function buildWhatsAppMessage(){
         ['Address', formValue('adresse')],
         ['Email', formValue('customer_email')],
         ['Phone', formValue('phone')],
-        ['Occasion', formValue('anlass')],
+        ['Occasion', occasion],
         ['Other occasion', formValue('anlass_sonstig')],
         ['Pickup date', pickupDate],
         ['Pickup time', formValue('uhrzeit')],
         ['Flavour', formValue('geschmack_1')],
-        ['Cake shape', formValue('form')],
-        ['Size', formValue('groesse')],
+        ['Cake shape', cakeShape],
+        ['Size', cakeSize],
         ['Custom size', formValue('groesse_custom')],
         ['Colours', formValue('farbe')],
         ['Cake inscription', formValue('schriftzug')],
         ['Decoration wishes', formValue('verzierung')],
-        ['Allergies / intolerances', formValue('allergien_hidden')],
+        ['Allergies / intolerances', allergies],
         ['Other allergy information', formValue('allergie_sonstig')],
         ['Additional notes', formValue('anmerkungen')],
         ['Selected image files', files.join(', ')]
